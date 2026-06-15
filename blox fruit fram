@@ -1,0 +1,72 @@
+local Players = game:GetService("Players")
+local VirtualUser = game:GetService("VirtualUser")
+local Player = Players.LocalPlayer
+
+-- 1. Tạo Giao diện Menu (Hình vuông + Nền Luffy)
+local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0, 250, 0, 300); MainFrame.Position = UDim2.new(0.5, -125, 0.5, -150)
+MainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0); MainFrame.Draggable = true; MainFrame.Active = true
+
+-- Hình nền Luffy
+local LuffyBg = Instance.new("ImageLabel", MainFrame)
+LuffyBg.Size = UDim2.new(1, 0, 1, 0); LuffyBg.Image = "rbxassetid://13501740924" -- ID ảnh Luffy
+LuffyBg.ImageTransparency = 0.3; LuffyBg.BackgroundTransparency = 1
+
+-- Nút Ẩn/Hiện
+local ToggleBtn = Instance.new("TextButton", ScreenGui)
+ToggleBtn.Size = UDim2.new(0, 80, 0, 30); ToggleBtn.Position = UDim2.new(0, 10, 0, 10); ToggleBtn.Text = "ẨN/HIỆN"
+ToggleBtn.MouseButton1Click:Connect(function() MainFrame.Visible = not MainFrame.Visible end)
+
+-- Các nút tính năng
+local function createBtn(text, pos)
+    local btn = Instance.new("TextButton", MainFrame)
+    btn.Size = UDim2.new(0, 200, 0, 40); btn.Position = UDim2.new(0, 25, 0, pos)
+    btn.Text = text; return btn
+end
+
+local FarmBtn = createBtn("Auto Farm: OFF", 40)
+local BossBtn = createBtn("Farm Boss: OFF", 100)
+local ScanBtn = createBtn("Scan Full Map: OFF", 160)
+
+local Farming, FarmingBoss, Scanning = false, false, false
+
+FarmBtn.MouseButton1Click:Connect(function() Farming = not Farming; FarmBtn.Text = Farming and "Auto Farm: ON" or "Auto Farm: OFF" end)
+BossBtn.MouseButton1Click:Connect(function() FarmingBoss = not FarmingBoss; BossBtn.Text = FarmingBoss and "Farm Boss: ON" or "Farm Boss: OFF" end)
+ScanBtn.MouseButton1Click:Connect(function() Scanning = not Scanning; ScanBtn.Text = Scanning and "Scanning: ON" or "Scanning: OFF" end)
+
+-- 2. Hệ thống Logic
+task.spawn(function()
+    while true do
+        if (Farming or FarmingBoss or Scanning) and Player.Character then
+            local target = nil
+            
+            -- Quét toàn map tìm quái
+            for _, enemy in pairs(workspace.Enemies:GetChildren()) do
+                if enemy:FindFirstChild("HumanoidRootPart") and enemy.Humanoid.Health > 0 then
+                    if (FarmingBoss or Scanning) and string.find(enemy.Name, "Boss") then
+                        target = enemy; break
+                    elseif Farming then
+                        target = enemy; break
+                    end
+                end
+            end
+
+            if target then
+                local root = Player.Character.HumanoidRootPart
+                -- Bay cứng trên đầu
+                root.CFrame = target.HumanoidRootPart.CFrame + Vector3.new(0, 25, 0)
+                root.Anchored = true
+                
+                -- Đánh
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton1(Vector2.new(500, 500))
+                
+                -- Đợi chết
+                repeat task.wait(0.1) until not target or target.Humanoid.Health <= 0
+                root.Anchored = false
+            end
+        end
+        task.wait(0.2)
+    end
+end)
